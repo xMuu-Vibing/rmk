@@ -25,7 +25,7 @@ pub(crate) static LED_SIGNAL: Signal<RawMutex, LedIndicator> = Signal::new();
 
 /// Drained by the USB HID writer task. Routed through `crate::state::send_hid_report`
 /// from the keyboard task and ad-hoc producers (e.g. steno chord output).
-#[cfg(not(feature = "_no_usb"))]
+#[cfg(any(not(feature = "_no_usb"), feature = "_ch554"))]
 pub static USB_REPORT_CHANNEL: ReportChannel = Channel::new();
 
 /// Drained by the BLE HID writer task. Routed through `crate::state::send_hid_report`.
@@ -34,7 +34,7 @@ pub static BLE_REPORT_CHANNEL: ReportChannel = Channel::new();
 
 pub(crate) fn report_channel(transport: ConnectionType) -> Option<&'static ReportChannel> {
     match transport {
-        #[cfg(not(feature = "_no_usb"))]
+        #[cfg(any(not(feature = "_no_usb"), feature = "_ch554"))]
         ConnectionType::Usb => Some(&USB_REPORT_CHANNEL),
         #[cfg(feature = "_ble")]
         ConnectionType::Ble => Some(&BLE_REPORT_CHANNEL),

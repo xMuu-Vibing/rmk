@@ -196,6 +196,11 @@ steno = ["rmk-types/steno", "rmk-macro/steno"]
 ## Internal feature that indicates no USB is used, this feature will be auto-activated for some chips
 _no_usb = []
 
+## Internal feature for chips that reach USB through an external bridge (e.g. a CH554 over
+## UART). Paired with `_no_usb` it keeps the `Usb` transport route compiled, so the bridge's
+## writer task can drain it.
+_ch554 = []
+
 ## Internal marker for 480 Mbps USB chips; activates 512-byte bulk packets.
 _usb_high_speed = []
 

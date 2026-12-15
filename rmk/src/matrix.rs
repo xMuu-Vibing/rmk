@@ -271,15 +271,15 @@ where
 
             // Scan matrix and send report
             for out_idx in out_idx_start..Self::OUTPUT_PIN_NUM {
-                // Select the matrix output before sampling its inputs.
+                // 本板是「行拉低选中」，所以激活是拉低而不是拉高
                 if let Some(out_pin) = self.get_output_pins_mut().get_mut(out_idx) {
-                    out_pin.set_high().ok();
+                    out_pin.set_low().ok();
                 }
                 let in_start = if out_idx == out_idx_start { in_idx_start } else { 0 };
 
                 for in_idx in in_start..Self::INPUT_PIN_NUM {
                     let in_pin_state = if let Some(in_pin) = self.get_input_pins_mut().get_mut(in_idx) {
-                        in_pin.is_high().ok().unwrap_or_default()
+                        in_pin.is_low().ok().unwrap_or_default()
                     } else {
                         false
                     };
@@ -300,9 +300,9 @@ where
                         {
                             self.rescan_needed = true;
                         }
-                        // Pull it back to low before returning
+                        // 放回未选中电平（本板未选中是高）
                         if let Some(out_pin) = self.get_output_pins_mut().get_mut(out_idx) {
-                            out_pin.set_low().ok();
+                            out_pin.set_high().ok();
                         }
                         return KeyboardEvent::key(
                             (row_idx + ROW_OFFSET) as u8,
@@ -319,9 +319,9 @@ where
                     }
                 }
 
-                // Pull it back to low
+                // 放回未选中电平（本板未选中是高）
                 if let Some(out_pin) = self.get_output_pins_mut().get_mut(out_idx) {
-                    out_pin.set_low().ok();
+                    out_pin.set_high().ok();
                 }
             }
 
@@ -387,17 +387,17 @@ where
 {
     #[cfg(feature = "async_matrix")]
     async fn wait_for_key(&mut self) {
-        // First, set all output pins to high
+        // 先激活所有输出脚（本板为拉低）
         for out in self.get_output_pins_mut().iter_mut() {
-            out.set_high().ok();
+            out.set_low().ok();
         }
 
         // Wait for any key press
         self.wait_input_pins().await;
 
-        // Set all output pins back to low
+        // 再全部放回未选中电平（本板为高）
         for out in self.get_output_pins_mut().iter_mut() {
-            out.set_low().ok();
+            out.set_high().ok();
         }
     }
 }

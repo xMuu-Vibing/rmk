@@ -46,7 +46,7 @@ impl Keyboard<'_> {
                 } else if id == NUM_BLE_PROFILES as u8 + 3 {
                     // Toggle preferred transport (USB <-> BLE);
                     // only meaningful when both transports exist in this build.
-                    #[cfg(not(feature = "_no_usb"))]
+                    #[cfg(any(not(feature = "_no_usb"), feature = "_ch554"))]
                     {
                         let new = crate::state::toggle_preferred_connection();
                         info!("Switching preferred transport to: {:?}", new);

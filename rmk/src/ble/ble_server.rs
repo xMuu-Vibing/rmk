@@ -30,6 +30,8 @@ use crate::hid::RynkHidReport;
 use crate::hid::ViaReport;
 use crate::hid::{BleCompositeReport, CompositeReportType, MOUSE_REPORT_SIZE, Report};
 
+const HAS_PROFILE_NAME: bool = BLE_PROFILE_NAME_SUFFIX || !crate::BLE_NAMES.is_empty();
+
 /// Keep GAP/GATT first and append other services to preserve bonded hosts' cached handles.
 #[gatt_server(mutex_type = NoopRawMutex, connections_max = crate::ble::NUM_HOST_LINKS)]
 pub(crate) struct Server {
@@ -48,12 +50,12 @@ pub(crate) struct Server {
 }
 
 struct ProfileName {
-    characteristic: [Characteristic<heapless::String<BLE_ADV_NAME_MAX_LEN>>; BLE_PROFILE_NAME_SUFFIX as usize],
+    characteristic: [Characteristic<heapless::String<BLE_ADV_NAME_MAX_LEN>>; HAS_PROFILE_NAME as usize],
     product_name: &'static str,
 }
 
 impl ProfileName {
-    const ATTRIBUTE_COUNT: usize = trouble_host::gap::GAP_SERVICE_ATTRIBUTE_COUNT * BLE_PROFILE_NAME_SUFFIX as usize;
+    const ATTRIBUTE_COUNT: usize = trouble_host::gap::GAP_SERVICE_ATTRIBUTE_COUNT * HAS_PROFILE_NAME as usize;
     const CCCD_COUNT: usize = 0;
 
     fn new<const MAX: usize>(table: &mut AttributeTable<'_, NoopRawMutex, MAX>) -> Self {
@@ -87,7 +89,7 @@ impl Server<'_> {
     // BLE tasks are polled; the returned server is written straight into the caller's future.
     #[inline(never)]
     pub(super) fn new_keyboard(product_name: &'static str) -> Result<Self, &'static str> {
-        if BLE_PROFILE_NAME_SUFFIX {
+        if HAS_PROFILE_NAME {
             let mut server = Self::new(AttributeTable::new());
             server.profile_name.product_name = product_name;
             return Ok(server);
@@ -119,11 +121,14 @@ impl Server<'_> {
     pub(super) fn profile_name(
         &self,
         slot: u8,
-    ) -> [heapless::String<BLE_ADV_NAME_MAX_LEN>; BLE_PROFILE_NAME_SUFFIX as usize] {
+    ) -> [heapless::String<BLE_ADV_NAME_MAX_LEN>; HAS_PROFILE_NAME as usize] {
         core::array::from_fn(|_| {
+            if let Some(&custom) = crate::BLE_NAMES.get(slot as usize) {
+                return heapless::String::try_from(custom).expect("BLE profile name exceeds 16 bytes");
+            }
             let mut name =
                 heapless::String::try_from(self.profile_name.product_name).expect("product name is too long for BLE");
-            if (slot as usize) < crate::NUM_BLE_PROFILES {
+            if BLE_PROFILE_NAME_SUFFIX && (slot as usize) < crate::NUM_BLE_PROFILES {
                 write!(name, "_{}", slot + 1).expect("product name including BLE profile suffix exceeds 16 bytes");
             }
             name
@@ -301,3 +306,5 @@ impl HidConnection<'_, '_, '_> {
         characteristic.notify_raw(self.conn, buf, true).await
     }
 }
+
+

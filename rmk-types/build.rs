@@ -117,6 +117,12 @@ fn generate_constants(bc: &BuildConstants, config: &KeyboardTomlConfig) -> Strin
         bc.ble_profile_name_suffix
     ));
     lines.push(format!(
+        "pub const BLE_ADV_NAME_MAX_LEN: usize = {};",
+        rmk_config::BLE_ADV_NAME_MAX_LEN
+    ));
+    let names: Vec<String> = bc.ble_names.iter().map(|name| format!("{name:?}")).collect();
+    lines.push(format!("pub const BLE_NAMES: &[&str] = &[{}];", names.join(", ")));
+    lines.push(format!(
         "pub const SPLIT_CENTRAL_SLEEP_TIMEOUT_SECONDS: u32 = {};",
         bc.split_central_sleep_timeout_seconds
     ));

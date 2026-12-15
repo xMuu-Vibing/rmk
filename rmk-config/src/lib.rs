@@ -790,6 +790,10 @@ pub struct BleConfig {
     #[serde(default)]
     pub passkey_entry: bool,
     pub passkey_entry_timeout: Option<u32>,
+    /// One name per BLE profile, in profile order, advertised to hosts and exposed as
+    /// the GAP device name. Must hold exactly one entry per profile and fit
+    /// [`BLE_ADV_NAME_MAX_LEN`] bytes each. Unset advertises `product_name` everywhere.
+    pub names: Option<Vec<String>>,
 }
 
 impl Default for BleConfig {
@@ -802,9 +806,14 @@ impl Default for BleConfig {
             max_connections: None,
             passkey_entry: false,
             passkey_entry_timeout: None,
+            names: None,
         }
     }
 }
+
+/// Longest name a legacy advertisement can carry: flags (3), the battery + HID service
+/// UUIDs (6) and the appearance (4) claim the rest of its 31 bytes.
+pub const BLE_ADV_NAME_MAX_LEN: usize = 16;
 
 /// Default passkey entry timeout in seconds.
 pub const DEFAULT_PASSKEY_ENTRY_TIMEOUT_SECS: u32 = 120;

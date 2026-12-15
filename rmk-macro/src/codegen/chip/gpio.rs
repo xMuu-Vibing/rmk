@@ -11,7 +11,7 @@ pub(crate) fn convert_output_pins_to_initializers(
     let mut idents = vec![];
     let pin_initializers = pins.into_iter().map(|p| {
         let name = p.to_lowercase();
-        let ts = convert_gpio_str_to_output_pin(chip, p, false);
+        let ts = convert_gpio_str_to_output_pin(chip, p, true);
         let ident_name = format_ident!("{}", name);
         idents.push(ident_name.clone());
         quote! { let #ident_name = #ts;}
@@ -33,7 +33,7 @@ pub(crate) fn convert_input_pins_to_initializers(
     let mut idents = vec![];
     let pin_initializers = pins.into_iter().map(|p| {
         let name = p.to_lowercase();
-        let ts = convert_gpio_str_to_input_pin(chip, p, async_matrix, Some(false));
+        let ts = convert_gpio_str_to_input_pin(chip, p, async_matrix, Some(true));
         let ident_name = format_ident!("{}", name);
         idents.push(ident_name.clone());
         quote! { let #ident_name = #ts;}

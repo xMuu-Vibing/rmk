@@ -110,9 +110,17 @@ impl BatteryProcessor {
 
     fn get_battery_percent(&self, val: u16) -> Option<u8> {
         let (divider_measured, divider_total) = self.adc_divider?;
-
         let battery_mv = u64::from(val) * u64::from(divider_total.get()) / u64::from(divider_measured.get());
-        Some((battery_mv.saturating_sub(3600) / 6).min(100) as u8)
+        // Piecewise discharge curve taken from the stock firmware for this board's cell
+        // (lotkb `ble_bas_service.c:calculate_battery_persentage`). A straight line over
+        // 3600..4200mV reads high across the 3.9-4.1V plateau of a LiPo.
+        let percent = match battery_mv {
+            4100.. => 100,
+            3335..=4099 => 15 + (battery_mv - 3335) / 9,
+            2900..=3334 => (battery_mv - 2900) / 29,
+            _ => 0,
+        };
+        Some(percent as u8)
     }
 
     async fn on_battery_adc_event(&mut self, event: BatteryAdcEvent) {
@@ -208,6 +216,21 @@ mod tests {
             BatteryProcessor::new(u32::MAX, u32::MAX).get_battery_percent(4000),
             Some(66)
         );
+    }
+
+    /// A 1:1 divider makes the input millivolts equal the battery millivolts, so the
+    /// curve's joints can be probed directly.
+    #[test]
+    fn battery_percent_follows_the_piecewise_curve() {
+        let processor = BatteryProcessor::new(1, 1);
+        let percent = |mv: u16| processor.get_battery_percent(mv).unwrap();
+
+        assert_eq!(percent(2800), 0);
+        assert_eq!(percent(2900), 0);
+        assert_eq!(percent(3335), 15);
+        assert_eq!(percent(4099), 99);
+        assert_eq!(percent(4100), 100);
+        assert_eq!(percent(5000), 100);
     }
 
     #[test]

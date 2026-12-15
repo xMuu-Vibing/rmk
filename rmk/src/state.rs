@@ -139,7 +139,7 @@ pub(crate) fn set_preferred_connection(t: ConnectionType) {
 
 /// Flip preferred transport (USB <-> BLE) and return the new preference.
 /// Persistence is the caller's responsibility.
-#[cfg(all(feature = "_ble", not(feature = "_no_usb")))]
+#[cfg(all(feature = "_ble", any(not(feature = "_no_usb"), feature = "_ch554")))]
 pub(crate) fn toggle_preferred_connection() -> ConnectionType {
     let mut new = ConnectionType::Usb;
     update_status(|c| {

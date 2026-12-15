@@ -1,0 +1,76 @@
+# Two-Shift prefix for switching BLE channels: hold LShift+RShift, then press 1/2/3.
+#
+# The prefix must swallow the digit (nothing reaches the host) while the shifts
+# themselves stay reported, and — the regression this file exists for — a single
+# Shift plus the same digit must still type its shifted symbol (`!` for `1`). The
+# fork replacement suppresses its `match_any` modifier unless `kept_modifiers` says
+# otherwise, so dropping a `kept_modifiers` breaks that.
+#
+# Board positions used: LShift@(0,0), RShift@(0,1), Kc1@(0,2), Kc2@(0,3), Kc3@(0,4).
+#
+# Mirrors the `[behavior.fork]` table in `hhkb-fw/keyboard.toml`, which is the
+# config this actually ships with; change one and change the other.
+
+features = ["_ble"]
+
+[layout]
+rows = 1
+cols = 5
+map = """
+(0,0)  (0,1)  (0,2)  (0,3)  (0,4)
+"""
+
+[[keymap.layer]]
+keys = """
+LShift  RShift  Kc1  Kc2  Kc3
+"""
+
+[behavior.fork]
+forks = [
+  { trigger = "Kc1", negative_output = "Kc1", positive_output = "User16", match_any = "LShift", kept_modifiers = "LShift", bindable = true },
+  { trigger = "User16", negative_output = "Kc1", positive_output = "User0", match_any = "RShift", kept_modifiers = "RShift" },
+  { trigger = "Kc2", negative_output = "Kc2", positive_output = "User17", match_any = "LShift", kept_modifiers = "LShift", bindable = true },
+  { trigger = "User17", negative_output = "Kc2", positive_output = "User1", match_any = "RShift", kept_modifiers = "RShift" },
+  { trigger = "Kc3", negative_output = "Kc3", positive_output = "User18", match_any = "LShift", kept_modifiers = "LShift", bindable = true },
+  { trigger = "User18", negative_output = "Kc3", positive_output = "User2", match_any = "RShift", kept_modifiers = "RShift" },
+]
+
+[[test]]
+name = "two_shift_prefix_plus_1_switches_without_typing"
+steps = [
+  { press = [0, 0] },                          # LShift
+  { press = [0, 1] },                          # RShift
+  { tap = { pos = [0, 2], duration = 30 } },   # 1: the chord, not a digit
+  { release = [0, 1] },
+  { release = [0, 0] },
+]
+expect = [["LShift"], ["LShift", "RShift"], ["LShift"], []]
+
+[[test]]
+name = "two_shift_prefix_plus_2_switches_without_typing"
+steps = [
+  { press = [0, 0] },
+  { press = [0, 1] },
+  { tap = { pos = [0, 3], duration = 30 } },   # 2
+  { release = [0, 1] },
+  { release = [0, 0] },
+]
+expect = [["LShift"], ["LShift", "RShift"], ["LShift"], []]
+
+[[test]]
+name = "single_left_shift_plus_1_still_types_exclamation"
+steps = [
+  { press = [0, 0] },
+  { tap = { pos = [0, 2], duration = 30 } },
+  { release = [0, 0] },
+]
+expect = [["LShift"], ["LShift", "Kc1"], ["LShift"], []]
+
+[[test]]
+name = "single_right_shift_plus_1_still_types_exclamation"
+steps = [
+  { press = [0, 1] },
+  { tap = { pos = [0, 2], duration = 30 } },
+  { release = [0, 1] },
+]
+expect = [["RShift"], ["RShift", "Kc1"], ["RShift"], []]

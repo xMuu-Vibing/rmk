@@ -59,6 +59,8 @@ pub struct BuildConstants {
     pub num_host_links: usize,
     pub ble_use_2m_phy: bool,
     pub ble_profile_name_suffix: bool,
+    /// `[ble].names`, one name per BLE profile.
+    pub ble_names: Vec<String>,
     pub split_central_sleep_timeout_seconds: u32,
     pub max_auto_mouse_layers: usize,
     pub max_key_group_items: usize,
@@ -323,6 +325,26 @@ impl crate::KeyboardTomlConfig {
         validate_u8_capability("num_split_peripherals", num_split_peripherals)?;
         validate_u8_capability("num_ble_profiles", rmk.num_ble_profiles)?;
         validate_u8_capability("max_connections", num_host_links)?;
+
+        // `[ble].names` is indexed by profile at runtime, so it has to line up with the
+        // profile count, and each name has to fit what a legacy advertisement carries.
+        let ble_names: Vec<String> = self.ble.as_ref().and_then(|ble| ble.names.clone()).unwrap_or_default();
+        if !ble_names.is_empty() {
+            if ble_names.len() != rmk.num_ble_profiles {
+                return Err(format!(
+                    "[ble].names has {} entries but there are {} BLE profiles; give exactly one name per profile",
+                    ble_names.len(),
+                    rmk.num_ble_profiles
+                ));
+            }
+            if let Some(long) = ble_names.iter().find(|name| name.len() > crate::BLE_ADV_NAME_MAX_LEN) {
+                return Err(format!(
+                    "[ble].names: `{long}` is {} bytes, but BLE fits at most {}.",
+                    long.len(),
+                    crate::BLE_ADV_NAME_MAX_LEN
+                ));
+            }
+        }
         validate_u8_capability("max_macros", rmk.max_macros)?;
         validate_u16_capability("macro_space_size", rmk.macro_space_size)?;
         validate_u16_capability("rynk_buffer_size", rmk.rynk_buffer_size)?;
@@ -353,6 +375,7 @@ impl crate::KeyboardTomlConfig {
             num_host_links,
             ble_use_2m_phy: ble.use_2m_phy,
             ble_profile_name_suffix,
+            ble_names,
             split_central_sleep_timeout_seconds: rmk.split_central_sleep_timeout_seconds,
             max_auto_mouse_layers,
             max_key_group_items: rmk.max_key_group_items,
@@ -750,6 +773,36 @@ mod tests {
     fn auto_mouse_layer_within_capacity_is_accepted() {
         let toml = "[rmk]\nmax_auto_mouse_layers = 1\n\n[[behavior.auto_mouse_layer]]\ntarget_layer = 1\ndeactivate_except = [\"LCtrl\"]\n";
         assert!(parse(toml).build_constants(&[]).is_ok());
+    }
+
+    // `[ble].names` is indexed by profile at runtime, so a short list would silently
+    // leave a profile advertising the product name instead.
+    #[test]
+    fn ble_names_must_match_the_profile_count() {
+        let toml = "[ble]\nenabled = true\nnames = [\"HTKB-RMK_1\", \"HTKB-RMK_2\"]\n";
+        let err = match parse(toml).build_constants(&[]) {
+            Ok(_) => panic!("expected a ble.names count validation failure"),
+            Err(err) => err,
+        };
+        assert!(err.contains("[ble].names"), "{err}");
+        assert!(err.contains('3'), "{err}");
+    }
+
+    #[test]
+    fn ble_names_longer_than_an_advertisement_are_rejected() {
+        let toml = "[ble]\nenabled = true\nnames = [\"HTKB-RMK_1\", \"HTKB-RMK_2\", \"0123456789abcdefg\"]\n";
+        let err = match parse(toml).build_constants(&[]) {
+            Ok(_) => panic!("expected a ble.names length validation failure"),
+            Err(err) => err,
+        };
+        assert!(err.contains("0123456789abcdefg"), "{err}");
+    }
+
+    #[test]
+    fn ble_names_are_kept_in_profile_order() {
+        let toml = "[ble]\nenabled = true\nnames = [\"HTKB-RMK_1\", \"HTKB-RMK_2\", \"HTKB-RMK_3\"]\n";
+        let names = parse(toml).build_constants(&[]).unwrap().ble_names;
+        assert_eq!(names, ["HTKB-RMK_1", "HTKB-RMK_2", "HTKB-RMK_3"]);
     }
 
     #[test]

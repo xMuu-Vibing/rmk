@@ -37,6 +37,7 @@ pub(crate) fn expand_rmk_entry(
         hardware,
         host,
         behavior,
+        item_mod,
         devices,
         processors,
         registered_processors,
@@ -48,6 +49,7 @@ pub(crate) fn rmk_entry_select(
     hardware: &Hardware,
     host: &Host,
     behavior: &Behavior,
+    item_mod: &ItemMod,
     devices: Vec<TokenStream2>,
     processors: Vec<TokenStream2>,
     registered_processors: Vec<TokenStream2>,
@@ -128,6 +130,7 @@ pub(crate) fn rmk_entry_select(
         split_peripheral_matrices,
         &dfu_interface,
         num_peripherals,
+        item_mod,
     );
 
     let entry = match board {
@@ -253,9 +256,54 @@ pub(crate) fn rmk_entry_unibody(
     }
 }
 
+/// 用户提供的 host 传输（模块里写了 `add_host_transport!(<Type>)` 时生效）。
+///
+/// RMK 原本只把 `host_service` 交给内置的 USB/BLE 传输，而 `#[register_processor]` 的
+/// 初值展开点在 keymap 初始化之前、拿不到那个服务。这里在 main 里把它交给用户传输：
+/// 约定 `<Type>::new(&host_service) -> Self` 且 `Self: ::rmk::core_traits::Runnable`。
+fn transport_setup(
+    host: &Host,
+    communication: &CommunicationConfig,
+    split_peripheral_matrices: TokenStream2,
+    dfu_interface: &TokenStream2,
+    num_peripherals: usize,
+    item_mod: &ItemMod,
+) -> (TokenStream2, Vec<TokenStream2>) {
+    let (prelude, mut tasks) = transport_setup_inner(
+        host,
+        communication,
+        split_peripheral_matrices,
+        dfu_interface,
+        num_peripherals,
+    );
+    if let Some(path) = find_host_transport(item_mod) {
+        // `host_service` 只在 vial/rynk 启用时才存在；`add_host_transport!` 必须和它们一起用
+        assert!(
+            host.vial_enabled || host.rynk_enabled,
+            "`add_host_transport!` 需要 `[host]` 里的 vial_enabled 或 rynk_enabled 为 true"
+        );
+        let prelude = quote! {
+            #prelude
+            let mut __rmk_user_host_transport = #path::new(&host_service);
+        };
+        tasks.push(quote! { __rmk_user_host_transport.run(), });
+        return (prelude, tasks);
+    }
+    (prelude, tasks)
+}
+
+/// 扫描键盘模块里的 `add_host_transport!(<TypePath>)`，与 `add_interrupt!` 同一套写法。
+fn find_host_transport(item_mod: &ItemMod) -> Option<TokenStream2> {
+    let (_, items) = item_mod.content.as_ref()?;
+    items.iter().find_map(|item| match item {
+        syn::Item::Macro(m) if m.mac.path.is_ident("add_host_transport") => Some(m.mac.tokens.clone()),
+        _ => None,
+    })
+}
+
 /// Build (`let transport = ...;` prelude, transport run tasks) for the active
 /// communication config.
-fn transport_setup(
+fn transport_setup_inner(
     host: &Host,
     communication: &CommunicationConfig,
     split_peripheral_matrices: TokenStream2,

@@ -132,10 +132,10 @@ pub(crate) fn expand_bootmagic_check(matrix: &MatrixConfig) -> proc_macro2::Toke
                 {
                     // Bootmagic: drop into the bootloader if the configured
                     // key is held during boot.
-                    #output_pins[#output_idx].set_high();
-                    ::embassy_time::Timer::after_micros(50).await;
-                    let bootmagic_pressed = #input_pins[#input_idx].is_high();
                     #output_pins[#output_idx].set_low();
+                    ::embassy_time::Timer::after_micros(50).await;
+                    let bootmagic_pressed = #input_pins[#input_idx].is_low();
+                    #output_pins[#output_idx].set_high();
                     if bootmagic_pressed {
                         ::rmk::boot::jump_to_bootloader();
                     }
